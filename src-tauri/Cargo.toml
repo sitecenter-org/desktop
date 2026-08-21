@@ -1,0 +1,29 @@
+[package]
+name = "sitecenter-desktop"
+version = "0.1.2"
+description = "SiteCenter Desktop — system tray app for managing sites and servers"
+authors = ["you"]
+edition = "2021"
+
+[lib]
+name = "sitecenter_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-notification = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-store = "2"
+tauri-plugin-window-state = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+open = "5"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = "2.0"
+gtk = "0.18"
+gdk = "0.18"
+glib = "0.18"
