@@ -1,0 +1,3 @@
+*.deb export-ignore
+*.rpm export-ignore
+*.AppImage export-ignore
