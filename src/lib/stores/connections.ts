@@ -12,6 +12,11 @@ export const searchQuery = writable('');
 export const loading = writable(false);
 export const error = writable<string | null>(null);
 
+type WorkspaceChildLoadErrors = {
+	sites?: string;
+	servers?: string;
+};
+
 export const filteredTree = derived([treeData, searchQuery], ([$treeData, $searchQuery]) => {
 	if (!$searchQuery.trim()) return $treeData;
 	const query = $searchQuery.toLowerCase();
@@ -76,10 +81,17 @@ function serverSubtitle(server: Server, titleLine: string): string | undefined {
 	return hostLine;
 }
 
+function errorMessage(e: unknown): string {
+	if (e instanceof Error && e.message) return e.message;
+	if (typeof e === 'string' && e.trim()) return e;
+	return 'Failed to load';
+}
+
 function buildTree(
 	workspaces: Workspace[],
 	sitesMap: Map<number, Site[]>,
 	serversMap: Map<number, Server[]>,
+	loadErrorsMap: Map<number, WorkspaceChildLoadErrors>,
 	apiBaseUrl: string,
 	accountCode: string
 ): TreeNode[] {
@@ -87,6 +99,7 @@ function buildTree(
 	return workspaces.map((ws) => {
 		const sites = sitesMap.get(ws.id) || [];
 		const servers = serversMap.get(ws.id) || [];
+		const loadErrors = loadErrorsMap.get(ws.id);
 
 		const wsIdSeg = encodeURIComponent(String(ws.id));
 		const accSeg = encodeURIComponent(accountCode);
@@ -143,22 +156,24 @@ function buildTree(
 		});
 
 		const children: TreeNode[] = [];
-		if (siteNodes.length > 0) {
+		if (siteNodes.length > 0 || loadErrors?.sites) {
 			children.push({
 				id: `ws-${ws.id}-sites`,
-				label: `Sites (${siteNodes.length})`,
+				label: loadErrors?.sites ? 'Sites (error)' : `Sites (${siteNodes.length})`,
 				type: 'sites-group',
 				expanded: true,
-				children: siteNodes
+				children: siteNodes,
+				loadError: loadErrors?.sites
 			});
 		}
-		if (serverNodes.length > 0) {
+		if (serverNodes.length > 0 || loadErrors?.servers) {
 			children.push({
 				id: `ws-${ws.id}-servers`,
-				label: `Servers (${serverNodes.length})`,
+				label: loadErrors?.servers ? 'Servers (error)' : `Servers (${serverNodes.length})`,
 				type: 'servers-group',
 				expanded: true,
-				children: serverNodes
+				children: serverNodes,
+				loadError: loadErrors?.servers
 			});
 		}
 
@@ -216,29 +231,51 @@ export async function refreshData(): Promise<void> {
 
 		const sitesMap = new Map<number, Site[]>();
 		const serversMap = new Map<number, Server[]>();
+		const loadErrorsMap = new Map<number, WorkspaceChildLoadErrors>();
+		let failedChildRequests = 0;
 
 		await Promise.all(
 			workspaces.map(async (ws) => {
-				try {
-					const [sites, servers] = await Promise.all([
-						client.getSites(ws.id),
-						client.getServers(ws.id)
-					]);
+				const [sitesResult, serversResult] = await Promise.allSettled([
+					client.getSites(ws.id),
+					client.getServers(ws.id)
+				] as const);
+
+				const loadErrors: WorkspaceChildLoadErrors = {};
+				if (sitesResult.status === 'fulfilled') {
+					const sites = sitesResult.value;
 					sitesMap.set(ws.id, sites);
+				} else {
+					failedChildRequests += 1;
+					loadErrors.sites = errorMessage(sitesResult.reason);
+					console.error(`Failed to load sites for workspace ${ws.name}:`, sitesResult.reason);
+				}
+
+				if (serversResult.status === 'fulfilled') {
+					const servers = serversResult.value;
 					serversMap.set(ws.id, servers);
-				} catch (e) {
-					console.error(`Failed to load data for workspace ${ws.name}:`, e);
+				} else {
+					failedChildRequests += 1;
+					loadErrors.servers = errorMessage(serversResult.reason);
+					console.error(`Failed to load servers for workspace ${ws.name}:`, serversResult.reason);
+				}
+
+				if (loadErrors.sites || loadErrors.servers) {
+					loadErrorsMap.set(ws.id, loadErrors);
 				}
 			})
 		);
 
 		const accountCode = currentSettings.accountCode;
 		const savedUi = await loadAccountTreeUi(accountCode);
-		let nodes = buildTree(workspaces, sitesMap, serversMap, currentSettings.apiBaseUrl, currentSettings.accountCode);
+		let nodes = buildTree(workspaces, sitesMap, serversMap, loadErrorsMap, currentSettings.apiBaseUrl, currentSettings.accountCode);
 		if (savedUi?.expansion && Object.keys(savedUi.expansion).length > 0) {
 			nodes = applySavedExpansion(nodes, savedUi.expansion);
 		}
 		treeData.set(nodes);
+		if (failedChildRequests > 0) {
+			error.set(`Some sites or servers failed to load (${failedChildRequests} request${failedChildRequests === 1 ? '' : 's'})`);
+		}
 		if (savedUi?.searchQuery !== undefined) {
 			searchQuery.set(savedUi.searchQuery);
 		}

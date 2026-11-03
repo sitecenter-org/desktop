@@ -260,7 +260,7 @@
 	.notif-info {
 		font-size: 11px;
 		color: var(--text-muted);
-		white-space: normal;
+		white-space: pre-wrap;
 		word-break: break-word;
 		line-height: 1.35;
 	}

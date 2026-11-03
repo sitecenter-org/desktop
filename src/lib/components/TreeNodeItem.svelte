@@ -244,6 +244,9 @@
 	{#if sshError}
 		<div class="ssh-error" role="alert">{sshError}</div>
 	{/if}
+	{#if node.loadError}
+		<div class="load-error" role="alert">{node.loadError}</div>
+	{/if}
 </div>
 
 {#if node.expanded && hasChildren}
@@ -446,8 +449,19 @@
 		word-break: break-word;
 	}
 
+	.load-error {
+		font-size: 11px;
+		line-height: 1.35;
+		color: #dc2626;
+		padding: 4px 8px 6px 28px;
+		max-width: 100%;
+		box-sizing: border-box;
+		word-break: break-word;
+	}
+
 	@media (prefers-color-scheme: dark) {
-		.ssh-error {
+		.ssh-error,
+		.load-error {
 			color: #f87171;
 		}
 	}

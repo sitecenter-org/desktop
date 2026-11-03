@@ -87,6 +87,7 @@ export interface TreeNode {
 	data?: Workspace | Site | Server;
 	/** Hostname / IP line under title for site & server leaves */
 	subtitle?: string;
+	loadError?: string;
 	statusDot?: StatusDot;
 	url?: string;
 	/** SiteCenter web app deep link for site/server/workspace rows */
