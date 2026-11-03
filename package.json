@@ -1,6 +1,6 @@
 {
   "name": "sitecenter-desktop",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "SiteCenter Desktop — system tray app for managing sites and servers",
   "type": "module",
   "scripts": {

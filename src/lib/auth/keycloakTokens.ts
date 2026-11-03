@@ -24,7 +24,7 @@ export function buildAuthorizeUrl(params: {
 	u.searchParams.set('client_id', KEYCLOAK_CLIENT_ID);
 	u.searchParams.set('redirect_uri', params.redirectUri);
 	u.searchParams.set('response_type', 'code');
-	u.searchParams.set('scope', 'openid profile email');
+	u.searchParams.set('scope', 'openid profile email offline_access');
 	u.searchParams.set('state', params.state);
 	u.searchParams.set('code_challenge', params.codeChallenge);
 	u.searchParams.set('code_challenge_method', 'S256');
